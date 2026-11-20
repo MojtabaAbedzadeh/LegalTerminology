@@ -1,0 +1,8 @@
+{
+  "name": "Remix ترمینولوژی حقوق — مرجع هوشمند واژگان حقوقی",
+  "description": "واژه‌نامه جامع و هوشمند ترمینولوژی حقوق (مدنی، جزا، تجارت، آیین دادرسی و حقوق عمومی) با معادل انگلیسی، دستیار تحلیل هوش مصنوعی و همگام‌سازی ابری.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

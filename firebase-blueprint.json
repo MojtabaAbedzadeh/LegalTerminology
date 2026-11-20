@@ -1,0 +1,493 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences, subscription tier, and AI credit balance stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "preferredBranch": {
+          "type": "string",
+          "enum": ["all", "civil", "criminal", "commercial", "procedure", "public"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "creditsRemaining": {
+          "type": "integer"
+        },
+        "creditsUsed": {
+          "type": "integer"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "expired"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "preferredBranch",
+        "plan",
+        "creditsRemaining",
+        "creditsUsed",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "User upgrade, Pro subscription, or credit top-up package request reviewed by admin.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "targetPlan": {
+          "type": "string",
+          "enum": ["pro", "credit_pack", "team"]
+        },
+        "creditsRequested": {
+          "type": "integer"
+        },
+        "packageCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "packageTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amountToman": {
+          "type": "integer"
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "requestId",
+        "userId",
+        "userDisplayName",
+        "targetPlan",
+        "creditsRequested",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedTerm": {
+      "title": "SavedTerm",
+      "description": "A legal terminology bookmark with study mastery status and personal notes.",
+      "type": "object",
+      "properties": {
+        "termId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titleFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "branch": {
+          "type": "string",
+          "enum": ["civil", "criminal", "commercial", "procedure", "public"]
+        },
+        "definitionFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "legalBasis": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "mastery": {
+          "type": "string",
+          "enum": ["learning", "mastered"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["glossary", "ai"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "termId",
+        "userId",
+        "titleFa",
+        "titleEn",
+        "branch",
+        "definitionFa",
+        "legalBasis",
+        "note",
+        "mastery",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiAnalysis": {
+      "title": "AiAnalysis",
+      "description": "A saved AI-generated legal term analysis or comparative breakdown.",
+      "type": "object",
+      "properties": {
+        "analysisId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["term", "compare"]
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "branchLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "examples": {
+          "type": "array"
+        },
+        "comparisonPoints": {
+          "type": "array"
+        },
+        "legalBasis": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "analysisId",
+        "userId",
+        "mode",
+        "query",
+        "titleEn",
+        "branchLabel",
+        "summary",
+        "examples",
+        "comparisonPoints",
+        "legalBasis",
+        "createdAt"
+      ]
+    },
+    "SavedPetition": {
+      "title": "SavedPetition",
+      "description": "AI-drafted Iranian court petition, brief, or bilingual contract clause owned by the user.",
+      "type": "object",
+      "properties": {
+        "petitionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["petition", "clause"]
+        },
+        "documentType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "courtOrContext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "subjectTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "evidenceList": {
+          "type": "array"
+        },
+        "bodyText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "secondaryText": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "proceduralWarnings": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "petitionId",
+        "userId",
+        "kind",
+        "documentType",
+        "courtOrContext",
+        "subjectTitle",
+        "evidenceList",
+        "bodyText",
+        "secondaryText",
+        "proceduralWarnings",
+        "createdAt"
+      ]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Audit log of AI credit consumption events for analytics and admin monitoring.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "feature": {
+          "type": "string",
+          "enum": ["analyze", "compare", "petition", "clause"]
+        },
+        "querySummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "creditsDeducted": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "logId",
+        "userId",
+        "userDisplayName",
+        "feature",
+        "querySummary",
+        "creditsDeducted",
+        "createdAt"
+      ]
+    },
+    "LegalTermEntry": {
+      "title": "LegalTermEntry",
+      "description": "Shared legal terminology dictionary entry managed by admin and readable by all clients.",
+      "type": "object",
+      "properties": {
+        "termId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "titleFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "branch": {
+          "type": "string",
+          "enum": ["civil", "criminal", "commercial", "procedure", "public"]
+        },
+        "subBranch": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "definitionFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "legalBasis": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "exampleFa": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "precedentFa": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "examTipFa": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "relatedIds": {
+          "type": "array"
+        },
+        "stageTag": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "termId",
+        "titleFa",
+        "titleEn",
+        "branch",
+        "definitionFa",
+        "legalBasis",
+        "exampleFa",
+        "relatedIds",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, subscription plan, and AI credits."
+    },
+    "/legalTerms/{termId}": {
+      "schema": { "$ref": "#/entities/LegalTermEntry" },
+      "description": "Shared comprehensive legal terminology encyclopedia synced to client cache."
+    },
+    "/subscriptionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "Pro subscription, team license, and credit pack requests."
+    },
+    "/aiUsageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "Audit trail of AI feature usage and credit deduction."
+    },
+    "/users/{userId}/savedTerms/{termId}": {
+      "schema": { "$ref": "#/entities/SavedTerm" },
+      "description": "Bookmarked legal terms, mastery status, and study notes owned by the user."
+    },
+    "/users/{userId}/aiAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AiAnalysis" },
+      "description": "Saved Gemini AI legal examples and comparative analyses owned by the user."
+    },
+    "/users/{userId}/petitions/{petitionId}": {
+      "schema": { "$ref": "#/entities/SavedPetition" },
+      "description": "Saved AI-drafted court petitions, briefs, and contract clauses owned by the user."
+    }
+  }
+}

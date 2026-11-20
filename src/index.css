@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Vazirmatn", system-ui, -apple-system, sans-serif;
+  --font-display: "Amiri", "Vazirmatn", Georgia, serif;
+  --font-latin: "Cormorant Garamond", Georgia, serif;
+
+  --color-parchment: #FAF7F0;
+  --color-parchment-soft: #F3EEE3;
+  --color-surface: #FFFFFF;
+  --color-navy: #13294B;
+  --color-navy-deep: #0D1E38;
+  --color-gold: #B48A3E;
+  --color-gold-soft: #E8DEC8;
+  --color-ink-muted: #5C6470;
+  --color-hairline: #E5DDD0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FAF7F0;
+    color: #13294B;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark {
+    background-color: #0B1424;
+    color: #F5EFE4;
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.font-display-legal {
+  font-family: var(--font-display);
+}
+
+.font-latin-legal {
+  font-family: var(--font-latin);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

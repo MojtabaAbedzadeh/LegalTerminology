@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ترمینولوژی حقوق — مرجع هوشمند واژگان حقوقی</title>
+    <meta
+      name="description"
+      content="واژه‌نامه جامع و هوشمند ترمینولوژی حقوق (مدنی، جزا، تجارت، آیین دادرسی و حقوق عمومی) با معادل انگلیسی، دستیار تحلیل هوش مصنوعی و همگام‌سازی ابری."
+    />
+    <meta property="og:title" content="ترمینولوژی حقوق — مرجع هوشمند واژگان حقوقی" />
+    <meta
+      property="og:description"
+      content="واژه‌نامه جامع و هوشمند ترمینولوژی حقوق با معادل انگلیسی، دستیار تحلیل هوش مصنوعی و همگام‌سازی ابری."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Mobile Safari Metadata -->
+    <meta name="theme-color" content="#13294B" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ترمینولوژی" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+
+    <!-- Typography: Vazirmatn (UI/Body), Amiri (Classical Editorial Display), Cormorant Garamond (Latin/English Legal Equivalents) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Vazirmatn:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('legal_theme') || 'system';
+          var isDark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FAF7F0] dark:bg-[#0B1424] text-[#13294B] dark:text-[#F5EFE4] antialiased selection:bg-[#B48A3E]/25">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.data/
+.aistudio/
+dev-dist/
+.vs/
+*.user
+aspnet-backend/bin/
+aspnet-backend/obj/
+aspnet-backend/appsettings.Production.json

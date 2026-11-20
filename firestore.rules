@@ -1,0 +1,371 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email in ['stellarwanderer2000@gmail.com', 'mojtabaa.abedzadeh@gmail.com'];
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBranch(branch) {
+      return branch in ['civil', 'criminal', 'commercial', 'procedure', 'public'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'preferredBranch', 'plan',
+          'creditsRemaining', 'creditsUsed', 'subscriptionStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'preferredBranch', 'plan',
+          'creditsRemaining', 'creditsUsed', 'subscriptionStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.preferredBranch is string && data.preferredBranch in ['all', 'civil', 'criminal', 'commercial', 'procedure', 'public']
+        && data.plan is string && data.plan in ['free', 'pro']
+        && data.creditsRemaining is int && data.creditsRemaining >= 0 && data.creditsRemaining <= 100000
+        && data.creditsUsed is int && data.creditsUsed >= 0 && data.creditsUsed <= 1000000
+        && data.subscriptionStatus is string && data.subscriptionStatus in ['active', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId', 'userId', 'userDisplayName', 'targetPlan',
+          'creditsRequested', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'userId', 'userDisplayName', 'targetPlan',
+          'creditsRequested', 'packageCode', 'packageTitle', 'amountToman',
+          'paymentRef', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 100
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 120
+        && data.targetPlan is string && data.targetPlan in ['pro', 'credit_pack', 'team']
+        && data.creditsRequested is int && data.creditsRequested >= 1 && data.creditsRequested <= 10000
+        && (!('packageCode' in data) || (data.packageCode is string && data.packageCode.size() <= 40))
+        && (!('packageTitle' in data) || (data.packageTitle is string && data.packageTitle.size() <= 120))
+        && (!('amountToman' in data) || (data.amountToman is int && data.amountToman >= 0 && data.amountToman <= 1000000000))
+        && (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 100))
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedTerm(data, userId, termId) {
+      return data.keys().hasAll([
+          'termId', 'userId', 'titleFa', 'titleEn', 'branch',
+          'definitionFa', 'legalBasis', 'note', 'mastery', 'source',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'termId', 'userId', 'titleFa', 'titleEn', 'branch',
+          'definitionFa', 'legalBasis', 'note', 'mastery', 'source',
+          'createdAt', 'updatedAt'
+        ])
+        && data.termId is string && data.termId == termId && data.termId.size() <= 100
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.titleFa is string && data.titleFa.size() >= 1 && data.titleFa.size() <= 150
+        && data.titleEn is string && data.titleEn.size() <= 150
+        && data.branch is string && isValidBranch(data.branch)
+        && data.definitionFa is string && data.definitionFa.size() >= 1 && data.definitionFa.size() <= 2000
+        && data.legalBasis is string && data.legalBasis.size() <= 300
+        && data.note is string && data.note.size() <= 2000
+        && data.mastery is string && data.mastery in ['learning', 'mastered']
+        && data.source is string && data.source in ['glossary', 'ai']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiAnalysis(data, userId, analysisId) {
+      return data.keys().hasAll([
+          'analysisId', 'userId', 'mode', 'query', 'titleEn',
+          'branchLabel', 'summary', 'examples', 'comparisonPoints',
+          'legalBasis', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'userId', 'mode', 'query', 'titleEn',
+          'branchLabel', 'summary', 'examples', 'comparisonPoints',
+          'legalBasis', 'createdAt'
+        ])
+        && data.analysisId is string && data.analysisId == analysisId && data.analysisId.size() <= 100
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.mode is string && data.mode in ['term', 'compare']
+        && data.query is string && data.query.size() >= 1 && data.query.size() <= 250
+        && data.titleEn is string && data.titleEn.size() <= 150
+        && data.branchLabel is string && data.branchLabel.size() >= 1 && data.branchLabel.size() <= 80
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 3000
+        && data.examples is list && data.examples.size() >= 1 && data.examples.size() <= 5 && data.examples[0] is string && data.examples[0].size() <= 1000
+        && data.comparisonPoints is list && data.comparisonPoints.size() <= 6 && (data.comparisonPoints.size() == 0 || (data.comparisonPoints[0] is string && data.comparisonPoints[0].size() <= 1000))
+        && data.legalBasis is string && data.legalBasis.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedPetition(data, userId, petitionId) {
+      return data.keys().hasAll([
+          'petitionId', 'userId', 'kind', 'documentType', 'courtOrContext',
+          'subjectTitle', 'evidenceList', 'bodyText', 'secondaryText',
+          'proceduralWarnings', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'petitionId', 'userId', 'kind', 'documentType', 'courtOrContext',
+          'subjectTitle', 'evidenceList', 'bodyText', 'secondaryText',
+          'proceduralWarnings', 'createdAt'
+        ])
+        && data.petitionId is string && data.petitionId == petitionId && data.petitionId.size() <= 100
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.kind is string && data.kind in ['petition', 'clause']
+        && data.documentType is string && data.documentType.size() >= 1 && data.documentType.size() <= 80
+        && data.courtOrContext is string && data.courtOrContext.size() >= 1 && data.courtOrContext.size() <= 150
+        && data.subjectTitle is string && data.subjectTitle.size() >= 1 && data.subjectTitle.size() <= 250
+        && data.evidenceList is list && data.evidenceList.size() <= 12 && (data.evidenceList.size() == 0 || (data.evidenceList[0] is string && data.evidenceList[0].size() <= 500))
+        && data.bodyText is string && data.bodyText.size() >= 1 && data.bodyText.size() <= 12000
+        && data.secondaryText is string && data.secondaryText.size() <= 8000
+        && data.proceduralWarnings is list && data.proceduralWarnings.size() <= 10 && (data.proceduralWarnings.size() == 0 || (data.proceduralWarnings[0] is string && data.proceduralWarnings[0].size() <= 600))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAiUsageLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'userId', 'userDisplayName', 'feature',
+          'querySummary', 'creditsDeducted', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId', 'userId', 'userDisplayName', 'feature',
+          'querySummary', 'creditsDeducted', 'createdAt'
+        ])
+        && data.logId is string && data.logId == logId && data.logId.size() <= 100
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 120
+        && data.feature is string && data.feature in ['analyze', 'compare', 'petition', 'clause']
+        && data.querySummary is string && data.querySummary.size() >= 1 && data.querySummary.size() <= 250
+        && data.creditsDeducted is int && data.creditsDeducted >= 1 && data.creditsDeducted <= 10
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLegalTermEntry(data, termId) {
+      return data.keys().hasAll([
+          'termId', 'titleFa', 'titleEn', 'branch',
+          'definitionFa', 'legalBasis', 'exampleFa',
+          'relatedIds', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'termId', 'titleFa', 'titleEn', 'branch', 'subBranch',
+          'definitionFa', 'legalBasis', 'exampleFa', 'precedentFa',
+          'examTipFa', 'relatedIds', 'stageTag', 'updatedAt'
+        ])
+        && data.termId is string && data.termId == termId && data.termId.size() <= 100
+        && data.titleFa is string && data.titleFa.size() >= 1 && data.titleFa.size() <= 150
+        && data.titleEn is string && data.titleEn.size() <= 150
+        && data.branch is string && isValidBranch(data.branch)
+        && (!('subBranch' in data) || (data.subBranch is string && data.subBranch.size() <= 100))
+        && data.definitionFa is string && data.definitionFa.size() >= 1 && data.definitionFa.size() <= 2000
+        && data.legalBasis is string && data.legalBasis.size() <= 300
+        && data.exampleFa is string && data.exampleFa.size() <= 1500
+        && (!('precedentFa' in data) || (data.precedentFa is string && data.precedentFa.size() <= 800))
+        && (!('examTipFa' in data) || (data.examTipFa is string && data.examTipFa.size() <= 600))
+        && data.relatedIds is list && data.relatedIds.size() <= 10 && (data.relatedIds.size() == 0 || (data.relatedIds[0] is string && data.relatedIds[0].size() <= 100))
+        && (!('stageTag' in data) || (data.stageTag is string && data.stageTag.size() <= 60))
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    // Public non-PII legal dictionary catalog: readable by all clients, writable only by Admin
+    match /legalTerms/{termId} {
+      allow get: if isValidId(termId);
+      allow list: if resource.data.titleFa is string;
+
+      allow create: if isValidId(termId)
+        && isAdmin()
+        && isValidLegalTermEntry(incoming(), termId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(termId)
+        && isAdmin()
+        && isValidLegalTermEntry(incoming(), termId)
+        && incoming().termId == existing().termId
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(termId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Prevent self-assigned pro plan or inflated credits on signup
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == request.auth.uid
+        && incoming().plan == 'free'
+        && incoming().creditsRemaining == 10
+        && incoming().creditsUsed == 0
+        && incoming().subscriptionStatus == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 0: One-time safe migration for existing legacy profiles without plan fields
+          (isOwner(userId)
+            && !('plan' in existing())
+            && incoming().plan == 'free'
+            && incoming().creditsRemaining == 10
+            && incoming().creditsUsed == 0
+            && incoming().subscriptionStatus == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'creditsRemaining', 'creditsUsed', 'subscriptionStatus', 'updatedAt']))
+          ||
+          // Action 1: Owner updates profile preferences
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredBranch', 'updatedAt']))
+          ||
+          // Action 2: Owner consumes 1 or 2 AI credits (1 for analysis/clause, 2 for full petition)
+          (isOwner(userId)
+            && existing().creditsRemaining > 0
+            && incoming().creditsRemaining >= 0
+            && (existing().creditsRemaining - incoming().creditsRemaining) >= 1
+            && (existing().creditsRemaining - incoming().creditsRemaining) <= 2
+            && (incoming().creditsUsed - existing().creditsUsed) == (existing().creditsRemaining - incoming().creditsRemaining)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['creditsRemaining', 'creditsUsed', 'updatedAt']))
+          ||
+          // Action 3: Admin manages user plan, credits, and subscription status
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'creditsRemaining', 'subscriptionStatus', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /savedTerms/{termId} {
+        allow get: if isValidId(userId) && isValidId(termId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(termId)
+          && isOwner(userId)
+          && isValidSavedTerm(incoming(), userId, termId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(termId)
+          && isOwner(userId)
+          && isValidSavedTerm(incoming(), userId, termId)
+          && incoming().termId == existing().termId
+          && incoming().userId == existing().userId
+          && incoming().source == existing().source
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'mastery', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(termId) && isOwner(userId);
+      }
+
+      match /aiAnalyses/{analysisId} {
+        allow get: if isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidAiAnalysis(incoming(), userId, analysisId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+      }
+
+      match /petitions/{petitionId} {
+        allow get: if isValidId(userId) && isValidId(petitionId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(petitionId)
+          && isOwner(userId)
+          && isValidSavedPetition(incoming(), userId, petitionId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(petitionId) && isOwner(userId);
+      }
+    }
+
+    match /subscriptionRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(requestId)
+        && isSignedIn()
+        && isValidSubscriptionRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && existing().status == 'pending'
+        && isValidSubscriptionRequest(incoming(), requestId)
+        && incoming().requestId == existing().requestId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /aiUsageLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidAiUsageLog(incoming(), logId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update, delete: if false;
+    }
+  }
+}
