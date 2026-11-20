@@ -3,7 +3,9 @@ using System.Text.Json;
 using LegalTerminology.Api.Data;
 using LegalTerminology.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -74,6 +76,49 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Ensure SQL Server database, schema & 4,520 legal terms exist on first run
+await DatabaseInitializer.InitializeAsync(app);
+
+// Global JSON error handler for /api/* routes so UI displays exact SQL / server diagnostics
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        if (!context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            return;
+        }
+
+        var feature = context.Features.Get<IExceptionHandlerPathFeature>();
+        var ex = feature?.Error;
+        var rootEx = ex?.GetBaseException() ?? ex;
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+
+        string userMessage;
+        if (rootEx is SqlException sqlEx)
+        {
+            userMessage = app.Environment.IsDevelopment()
+                ? $"خطای اتصال به SQL Server (کد {sqlEx.Number}): {sqlEx.Message} — مقدار DefaultConnection در appsettings.json را بررسی کنید."
+                : "خطا در ارتباط با پایگاه داده SQL Server. لطفاً تنظیمات سرور را بررسی کنید.";
+        }
+        else
+        {
+            userMessage = app.Environment.IsDevelopment() && rootEx is not null
+                ? $"خطای سرور: {rootEx.Message}"
+                : "خطای داخلی سرور رخ داد. لطفاً دوباره تلاش کنید.";
+        }
+
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = userMessage,
+            detail = app.Environment.IsDevelopment() ? rootEx?.ToString() : null
+        });
+    });
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -100,7 +145,40 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/api/health", () => Results.Ok(new { ok = true, runtime = "aspnet-core-8", database = "sql-server" }));
+app.MapGet("/api/health", async (AppDbContext db, IWebHostEnvironment env) =>
+{
+    var dbConnected = false;
+    int? usersCount = null;
+    int? termsCount = null;
+    string? dbError = DatabaseInitializer.LastInitError;
+
+    try
+    {
+        dbConnected = await db.Database.CanConnectAsync();
+        if (dbConnected)
+        {
+            usersCount = await db.Users.CountAsync();
+            termsCount = await db.LegalTerms.CountAsync();
+            dbError = null;
+        }
+    }
+    catch (Exception ex)
+    {
+        dbError = env.IsDevelopment() ? ex.GetBaseException().Message : "Database connection failed.";
+    }
+
+    return Results.Ok(new
+    {
+        ok = dbConnected,
+        runtime = "aspnet-core-8",
+        database = "sql-server",
+        databaseConnected = dbConnected,
+        usersCount,
+        termsCount,
+        databaseError = env.IsDevelopment() ? dbError : null
+    });
+});
+
 app.MapControllers();
 
 // SPA Client-Side Routing Fallback (excludes /api/*)
