@@ -19,7 +19,7 @@ public class AuthController : ControllerBase
     private readonly IConfiguration _config;
 
     private static readonly HashSet<string> ValidBranches =
-        new(["all", "civil", "criminal", "commercial", "procedure", "public"], StringComparer.OrdinalIgnoreCase);
+        new(new[] { "all", "civil", "criminal", "commercial", "procedure", "public" }, StringComparer.OrdinalIgnoreCase);
 
     public AuthController(AppDbContext db, IConfiguration config)
     {

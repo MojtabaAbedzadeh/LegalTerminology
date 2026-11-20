@@ -114,8 +114,8 @@ public class AiProviderEngine
         // --- Foreign AI Providers ---
         new("gemini", "گوگل جمنای (موتور پیش‌فرض سرور)", "Google Gemini (Server Default)", "foreign", "gemini",
             "موتور پیش‌فرض متصل به محیط سرور؛ کلید آن به صورت خودکار از تنظیمات امن سرور خوانده می‌شود و نیازی به ورود دستی ندارد.",
-            "ai.google.dev", "", "gemini-4-hydrogen",
-            ["gemini-4-hydrogen"],
+            "ai.google.dev", "", "gemini-2.5-flash",
+            ["gemini-2.5-flash", "gemini-2.5-pro"],
             "GEMINI_API_KEY", false, false),
 
         new("openai", "اوپن‌ای‌آی (ChatGPT)", "OpenAI", "foreign", "openai",

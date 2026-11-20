@@ -3,7 +3,13 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>legal-terminology-api-local-secrets</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="Database\**" />
+    <None Include="Database\**" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.10" />

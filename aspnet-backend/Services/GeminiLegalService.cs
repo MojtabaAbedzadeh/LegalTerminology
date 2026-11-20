@@ -82,7 +82,7 @@ public class GeminiLegalService
             throw new InvalidOperationException("Gemini API key is not configured on the server.");
         }
 
-        var model = _config["Gemini:Model"] ?? "gemini-4-hydrogen";
+        var model = _config["Gemini:Model"] ?? "gemini-2.5-flash";
         var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={apiKey}";
 
         var payload = new
