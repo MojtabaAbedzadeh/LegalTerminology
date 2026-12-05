@@ -149,7 +149,7 @@ export const TermDetailContent: React.FC<TermDetailContentProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/analyze'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({
           term: term.titleFa,
           branchLabel: BRANCH_META[term.branch].labelFa,
