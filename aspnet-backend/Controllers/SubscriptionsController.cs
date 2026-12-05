@@ -49,16 +49,18 @@ public class SubscriptionsController : ControllerBase
         if (hasPending)
             return BadRequest(new { error = "در حال حاضر یک سفارش در انتظار تایید دارید." });
 
-        var targetPlan = req.TargetPlan is "pro" or "credit_pack" or "team" ? req.TargetPlan : "pro";
+        var plan = await _db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == req.PackageCode && p.IsActive && p.PriceToman > 0, ct);
+        if (plan is null) return BadRequest(new { error = "پلن معتبر نیست." });
+        var targetPlan = plan.Code == "pack-50" ? "credit_pack" : plan.Code == "team-office" ? "team" : "pro";
         var entity = new SubscriptionRequest
         {
             UserId = user.Id,
             UserDisplayName = user.FullName,
             TargetPlan = targetPlan,
-            CreditsRequested = Math.Clamp(req.CreditsRequested, 1, 10000),
-            PackageCode = Clamp(req.PackageCode, 40, "pro-monthly"),
-            PackageTitle = Clamp(req.PackageTitle, 120, "اشتراک حرفه‌ای"),
-            AmountToman = Math.Max(0, Math.Min(1_000_000_000, Math.Floor(req.AmountToman))),
+            CreditsRequested = plan.IncludedCredits,
+            PackageCode = plan.Code,
+            PackageTitle = plan.TitleFa,
+            AmountToman = plan.PriceToman,
             PaymentRef = Clamp(req.PaymentRef, 100, ""),
             Status = "pending",
             CreatedAtUtc = DateTime.UtcNow,
