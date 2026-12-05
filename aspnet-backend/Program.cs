@@ -24,8 +24,20 @@ builder.Services.AddHttpClient<AiProviderEngine>(client =>
 builder.Services.AddHttpClient<GeminiLegalService>();
 
 // 3. JWT Bearer Authentication
-var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
-    ?? throw new InvalidOperationException("Jwt:SigningKey is missing from configuration.");
+var jwtSigningKey = RequireSecret(builder.Configuration, "Jwt:SigningKey");
+var vaultKey = RequireSecret(builder.Configuration, "AiSecurity:EncryptionKey");
+if (string.Equals(jwtSigningKey, vaultKey, StringComparison.Ordinal))
+    throw new InvalidOperationException("JWT and vault secrets must be independent.");
+
+static string RequireSecret(IConfiguration configuration, string name)
+{
+    var value = configuration[name];
+    if (string.IsNullOrWhiteSpace(value) || Encoding.UTF8.GetByteCount(value) < 32 ||
+        value.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase) ||
+        value.Contains("change-in-prod", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException($"Configure a strong random secret for {name}.");
+    return value;
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
