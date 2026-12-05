@@ -117,45 +117,9 @@ public class SubscriptionsController : ControllerBase
 
     [Authorize]
     [HttpPost("activate")]
-    public async Task<IActionResult> ActivateSubscription([FromBody] SubscribeRequest req, CancellationToken ct)
+    public IActionResult ActivateSubscription([FromBody] SubscribeRequest req, CancellationToken ct)
     {
-        var uid = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct);
-        if (user is null) return Unauthorized();
-
-        var plan = await _db.SubscriptionPlans
-            .FirstOrDefaultAsync(p => p.Code == req.PlanCode && p.IsActive, ct);
-        if (plan is null)
-            return NotFound(new { error = "پلن انتخاب‌شده یافت نشد." });
-
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-
-        user.Tier = plan.Tier;
-        user.RemainingCredits += plan.IncludedCredits;
-        user.SubscriptionStatus = SubscriptionStatus.Active;
-        user.SubscriptionExpiresAtUtc = DateTime.UtcNow.AddDays(plan.DurationDays);
-        user.UpdatedAtUtc = DateTime.UtcNow;
-
-        _db.SubscriptionOrders.Add(new SubscriptionOrder
-        {
-            UserId = user.Id,
-            PlanId = plan.Id,
-            AmountToman = plan.PriceToman,
-            CreditsGranted = plan.IncludedCredits,
-            Status = "Paid",
-            GatewayRefId = req.GatewayRefId
-        });
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        return Ok(new
-        {
-            message = "اشتراک با موفقیت فعال شد.",
-            tier = user.Tier.ToString(),
-            remainingCredits = user.RemainingCredits,
-            expiresAtUtc = user.SubscriptionExpiresAtUtc
-        });
+        return StatusCode(503, new { error = "Payment verification is not configured. Direct subscription activation is disabled." });
     }
 
     private static string Clamp(string? v, int max, string fallback)
