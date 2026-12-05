@@ -65,12 +65,7 @@ builder.Services.AddCors(options =>
                 .AllowAnyHeader()
                 .AllowAnyMethod();
         }
-        else
-        {
-            policy.AllowAnyOrigin()
-                .AllowAnyHeader()
-                .AllowAnyMethod();
-        }
+
     });
 });
 
@@ -155,7 +150,7 @@ app.MapGet("/api/health", async (AppDbContext db, IWebHostEnvironment env) =>
     try
     {
         dbConnected = await db.Database.CanConnectAsync();
-        if (dbConnected)
+        if (dbConnected && env.IsDevelopment())
         {
             usersCount = await db.Users.CountAsync();
             termsCount = await db.LegalTerms.CountAsync();
