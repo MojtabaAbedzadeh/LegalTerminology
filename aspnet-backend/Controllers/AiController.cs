@@ -1,4 +1,8 @@
 using System.Text.Json;
+using System.Security.Claims;
+using LegalTerminology.Api.Data;
+using LegalTerminology.Api.Models;
+using Microsoft.EntityFrameworkCore;
 using LegalTerminology.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +16,12 @@ public class AiController : ControllerBase
 {
     private readonly AiProviderEngine _ai;
 
-    public AiController(AiProviderEngine ai)
+    private readonly AppDbContext _db;
+
+    public AiController(AiProviderEngine ai, AppDbContext db)
     {
         _ai = ai;
+        _db = db;
     }
 
     public record AnalyzeRequest(string Term, string? SecondTerm, string? BranchLabel, string? Mode = "term");
@@ -346,6 +353,33 @@ public class AiController : ControllerBase
         Dictionary<string, object?>? extraFields,
         CancellationToken ct)
     {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid))
+            return Unauthorized();
+
+        var cost = featureId is "petition" or "review_contract" or "analyze_verdict" ? 2 : 1;
+        await using (var tx = await _db.Database.BeginTransactionAsync(ct))
+        {
+            var now = DateTime.UtcNow;
+            var updated = await _db.Users.Where(u => u.Id == uid &&
+                u.SubscriptionStatus == SubscriptionStatus.Active && u.RemainingCredits >= cost &&
+                (u.SubscriptionExpiresAtUtc == null || u.SubscriptionExpiresAtUtc > now))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(u => u.RemainingCredits, u => u.RemainingCredits - cost)
+                    .SetProperty(u => u.UsedCredits, u => u.UsedCredits + cost)
+                    .SetProperty(u => u.UpdatedAtUtc, now), ct);
+            if (updated != 1)
+                return StatusCode(402, new { error = "اعتبار کافی یا اشتراک فعال ندارید." });
+
+            var name = await _db.Users.Where(u => u.Id == uid).Select(u => u.FullName).SingleAsync(ct);
+            _db.AiUsageLogs.Add(new AiUsageLog
+            {
+                UserId = uid, UserDisplayName = name, Mode = featureId,
+                Query = "AI request", CreditsDeducted = cost, CreatedAtUtc = now
+            });
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
         try
         {
             var (data, _, _) = await _ai.GenerateStructuredLegalJsonAsync(
