@@ -152,6 +152,7 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseRouting();
 app.UseCors("FrontendPolicy");
 
 // 5. Serve React + Vite PWA Static Assets from wwwroot/ (Single-Site IIS Deployment)
@@ -165,7 +166,6 @@ app.UseStaticFiles(new StaticFileOptions
     ContentTypeProvider = contentTypeProvider
 });
 
-app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
