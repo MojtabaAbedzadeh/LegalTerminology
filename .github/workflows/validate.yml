@@ -21,6 +21,8 @@ jobs:
           dotnet-version: '8.0.x'
       - run: dotnet restore aspnet-backend/LegalTerminology.Api.csproj
       - run: dotnet build aspnet-backend/LegalTerminology.Api.csproj --configuration Release --no-restore
+      - name: Run security smoke tests
+        run: dotnet run --project tests/SecuritySmoke/SecuritySmoke.csproj --configuration Release
 
   frontend-build:
     runs-on: ubuntu-latest
@@ -38,4 +40,6 @@ jobs:
             npm install --no-audit --no-fund --package-lock=false
           fi
       - run: npm run lint
+      - name: Validate legal data and SQL export parity
+        run: npm run validate:terms
       - run: npm run build
