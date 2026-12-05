@@ -203,7 +203,7 @@ export const PetitionStudioView: React.FC<PetitionStudioViewProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/petition'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({
           documentType,
           courtType,
@@ -274,7 +274,7 @@ export const PetitionStudioView: React.FC<PetitionStudioViewProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/clause'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({
           contractContext: contractContext.trim(),
           selectedTerms: selectedConcepts,
