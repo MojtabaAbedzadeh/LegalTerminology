@@ -395,7 +395,7 @@ async function startServer() {
   });
 
   // 1. Term Analysis & Comparison
-  app.post('/api/ai/analyze', async (req, res) => {
+  app.post('/api/ai/analyze', requireAuth, async (req, res) => {
     try {
       const { term, branchLabel, mode, secondTerm } = req.body as {
         term?: string;
@@ -506,7 +506,7 @@ async function startServer() {
   });
 
   // 2. AI Petition & Legal Brief Drafter (تنظیم دادخواست، شکواییه و لایحه)
-  app.post('/api/ai/petition', async (req, res) => {
+  app.post('/api/ai/petition', requireAuth, async (req, res) => {
     try {
       const {
         documentType,
@@ -628,7 +628,7 @@ async function startServer() {
   });
 
   // 3. Bilingual Contract Clause Drafter (پیش‌نویس بندهای قراردادی دوزبانه)
-  app.post('/api/ai/clause', async (req, res) => {
+  app.post('/api/ai/clause', requireAuth, async (req, res) => {
     try {
       const { contractContext, selectedTerms, customGoal } = req.body as {
         contractContext?: string;
@@ -690,7 +690,7 @@ async function startServer() {
   });
 
   // 4. AI Contract Risk Reviewer (بررسی و ریسک‌سنجی قرارداد)
-  app.post('/api/ai/review-contract', async (req, res) => {
+  app.post('/api/ai/review-contract', requireAuth, async (req, res) => {
     try {
       const { contractText, contractType, partyRole } = req.body as {
         contractText?: string;
@@ -784,7 +784,7 @@ ${cleanText}
   });
 
   // 5. AI Court Verdict & Case Analyzer (خلاصه‌ساز رأی دادگاه و استخراج جهات تجدیدنظر)
-  app.post('/api/ai/analyze-verdict', async (req, res) => {
+  app.post('/api/ai/analyze-verdict', requireAuth, async (req, res) => {
     try {
       const { verdictText, caseType, clientPosition } = req.body as {
         verdictText?: string;
@@ -874,7 +874,7 @@ ${cleanText}
   });
 
   // 6. Specialized Bidirectional Legal Translator (مترجم تخصصی متون حقوقی فارسی ⇄ انگلیسی)
-  app.post('/api/ai/translate', async (req, res) => {
+  app.post('/api/ai/translate', requireAuth, async (req, res) => {
     try {
       const { text, direction, documentStyle } = req.body as {
         text?: string;
@@ -950,7 +950,7 @@ ${cleanText}
   });
 
   // 7. Scenario-to-Law Semantic Finder (جستجوی معنایی و سناریومحور)
-  app.post('/api/ai/scenario', async (req, res) => {
+  app.post('/api/ai/scenario', requireAuth, async (req, res) => {
     try {
       const { scenarioText } = req.body as { scenarioText?: string };
       const cleanScenario = typeof scenarioText === 'string' ? scenarioText.trim() : '';
