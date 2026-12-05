@@ -11,7 +11,8 @@
     "export:sql": "tsx scripts/export-sqlserver-terms.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "validate:terms": "tsx scripts/validate-legal-terms.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
