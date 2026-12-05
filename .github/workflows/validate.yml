@@ -1,0 +1,41 @@
+name: Validate changes
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['security/phase1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore aspnet-backend/LegalTerminology.Api.csproj
+      - run: dotnet build aspnet-backend/LegalTerminology.Api.csproj --configuration Release --no-restore
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --package-lock=false
+          fi
+      - run: npm run lint
+      - run: npm run build
