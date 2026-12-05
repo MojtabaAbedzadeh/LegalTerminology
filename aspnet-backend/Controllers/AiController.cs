@@ -1,4 +1,8 @@
 using System.Text.Json;
+using System.Security.Claims;
+using LegalTerminology.Api.Data;
+using LegalTerminology.Api.Models;
+using Microsoft.EntityFrameworkCore;
 using LegalTerminology.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +16,17 @@ public class AiController : ControllerBase
 {
     private readonly AiProviderEngine _ai;
 
-    public AiController(AiProviderEngine ai)
+    private readonly AppDbContext _db;
+
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<AiController> _logger;
+
+    public AiController(AiProviderEngine ai, AppDbContext db, IServiceScopeFactory scopeFactory, ILogger<AiController> logger)
     {
         _ai = ai;
+        _db = db;
+        _scopeFactory = scopeFactory;
+        _logger = logger;
     }
 
     public record AnalyzeRequest(string Term, string? SecondTerm, string? BranchLabel, string? Mode = "term");
@@ -346,6 +358,34 @@ public class AiController : ControllerBase
         Dictionary<string, object?>? extraFields,
         CancellationToken ct)
     {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid))
+            return Unauthorized();
+
+        var cost = featureId is "petition" or "review_contract" or "analyze_verdict" ? 2 : 1;
+        var usageId = Guid.NewGuid();
+        await using (var tx = await _db.Database.BeginTransactionAsync(ct))
+        {
+            var now = DateTime.UtcNow;
+            var updated = await _db.Users.Where(u => u.Id == uid &&
+                u.SubscriptionStatus == SubscriptionStatus.Active && u.RemainingCredits >= cost &&
+                (u.SubscriptionExpiresAtUtc == null || u.SubscriptionExpiresAtUtc > now))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(u => u.RemainingCredits, u => u.RemainingCredits - cost)
+                    .SetProperty(u => u.UsedCredits, u => u.UsedCredits + cost)
+                    .SetProperty(u => u.UpdatedAtUtc, now), ct);
+            if (updated != 1)
+                return StatusCode(402, new { error = "اعتبار کافی یا اشتراک فعال ندارید." });
+
+            var name = await _db.Users.Where(u => u.Id == uid).Select(u => u.FullName).SingleAsync(ct);
+            _db.AiUsageLogs.Add(new AiUsageLog
+            {
+                Id = usageId, UserId = uid, UserDisplayName = name, Mode = featureId,
+                Query = "AI request", CreditsDeducted = cost, CreatedAtUtc = now
+            });
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
         try
         {
             var (data, _, _) = await _ai.GenerateStructuredLegalJsonAsync(
@@ -355,6 +395,9 @@ public class AiController : ControllerBase
                 jsonContract,
                 maxTokens,
                 ct);
+
+            if (data.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("INVALID_PROVIDER_RESPONSE");
 
             var merged = new Dictionary<string, object?>();
             if (extraFields is not null)
@@ -373,6 +416,16 @@ public class AiController : ControllerBase
         }
         catch (Exception ex)
         {
+            try
+            {
+                await RefundCreditsAsync(uid, usageId, cost);
+            }
+            catch (Exception refundError)
+            {
+                _logger.LogError("AI credit refund failed for usage {UsageId}; error type: {ErrorType}", usageId, refundError.GetType().Name);
+                return StatusCode(500, new { error = "بازگشت اعتبار با خطا مواجه شد. لطفاً با پشتیبانی تماس بگیرید." });
+            }
+
             var msg = ex.Message;
             if (msg.Contains("NO_PROVIDER_CONFIGURED"))
             {
@@ -400,6 +453,35 @@ public class AiController : ControllerBase
                 error = "خطا در ارتباط با دستیار هوش مصنوعی. لطفاً اتصال اینترنت یا تنظیمات سرویس را بررسی کنید."
             });
         }
+    }
+
+    // A separate context and timeout allow compensation even after client cancellation.
+    // Marking the usage entry and restoring the balance in one transaction prevents double refunds.
+    private async Task RefundCreditsAsync(Guid uid, Guid usageId, int cost)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var refundCt = timeout.Token;
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var tx = await db.Database.BeginTransactionAsync(refundCt);
+
+        var marked = await db.AiUsageLogs
+            .Where(l => l.Id == usageId && l.UserId == uid && l.CreditsDeducted == cost)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(l => l.CreditsDeducted, 0)
+                .SetProperty(l => l.Query, "AI request refunded"), refundCt);
+        if (marked == 0) return;
+
+        var now = DateTime.UtcNow;
+        var restored = await db.Users.Where(u => u.Id == uid)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(u => u.RemainingCredits, u => u.RemainingCredits + cost)
+                .SetProperty(u => u.UsedCredits, u => u.UsedCredits >= cost ? u.UsedCredits - cost : 0)
+                .SetProperty(u => u.UpdatedAtUtc, now), refundCt);
+        if (restored != 1)
+            throw new InvalidOperationException("Credit refund user not found.");
+
+        await tx.CommitAsync(refundCt);
     }
 
     private static string Clamp(string? v, int max, string fallback)

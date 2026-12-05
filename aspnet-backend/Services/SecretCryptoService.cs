@@ -12,10 +12,12 @@ public class SecretCryptoService
 
     public SecretCryptoService(IConfiguration config)
     {
-        var seed =
-            config["AiSecurity:EncryptionKey"]
-            ?? config["Jwt:SigningKey"]
-            ?? "legal-terminology-default-dev-vault-key-change-in-prod";
+        var seed = config["AiSecurity:EncryptionKey"];
+        if (string.IsNullOrWhiteSpace(seed) || Encoding.UTF8.GetByteCount(seed) < 32 ||
+            seed.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase) ||
+            seed.Contains("change-in-prod", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(seed, config["Jwt:SigningKey"], StringComparison.Ordinal))
+            throw new InvalidOperationException("Configure an independent random AI encryption secret.");
 
         var salt = Encoding.UTF8.GetBytes("legal-ai-providers-sql-vault-v1");
         _key = Rfc2898DeriveBytes.Pbkdf2(

@@ -139,7 +139,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/analyze'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({
           mode: targetMode,
           term: cleanFirst,

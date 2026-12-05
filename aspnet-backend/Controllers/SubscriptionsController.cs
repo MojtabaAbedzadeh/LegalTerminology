@@ -49,16 +49,18 @@ public class SubscriptionsController : ControllerBase
         if (hasPending)
             return BadRequest(new { error = "در حال حاضر یک سفارش در انتظار تایید دارید." });
 
-        var targetPlan = req.TargetPlan is "pro" or "credit_pack" or "team" ? req.TargetPlan : "pro";
+        var plan = await _db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == req.PackageCode && p.IsActive && p.PriceToman > 0, ct);
+        if (plan is null) return BadRequest(new { error = "پلن معتبر نیست." });
+        var targetPlan = plan.Code == "pack-50" ? "credit_pack" : plan.Code == "team-office" ? "team" : "pro";
         var entity = new SubscriptionRequest
         {
             UserId = user.Id,
             UserDisplayName = user.FullName,
             TargetPlan = targetPlan,
-            CreditsRequested = Math.Clamp(req.CreditsRequested, 1, 10000),
-            PackageCode = Clamp(req.PackageCode, 40, "pro-monthly"),
-            PackageTitle = Clamp(req.PackageTitle, 120, "اشتراک حرفه‌ای"),
-            AmountToman = Math.Max(0, Math.Min(1_000_000_000, Math.Floor(req.AmountToman))),
+            CreditsRequested = plan.IncludedCredits,
+            PackageCode = plan.Code,
+            PackageTitle = plan.TitleFa,
+            AmountToman = plan.PriceToman,
             PaymentRef = Clamp(req.PaymentRef, 100, ""),
             Status = "pending",
             CreatedAtUtc = DateTime.UtcNow,
@@ -117,45 +119,9 @@ public class SubscriptionsController : ControllerBase
 
     [Authorize]
     [HttpPost("activate")]
-    public async Task<IActionResult> ActivateSubscription([FromBody] SubscribeRequest req, CancellationToken ct)
+    public IActionResult ActivateSubscription([FromBody] SubscribeRequest req, CancellationToken ct)
     {
-        var uid = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct);
-        if (user is null) return Unauthorized();
-
-        var plan = await _db.SubscriptionPlans
-            .FirstOrDefaultAsync(p => p.Code == req.PlanCode && p.IsActive, ct);
-        if (plan is null)
-            return NotFound(new { error = "پلن انتخاب‌شده یافت نشد." });
-
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-
-        user.Tier = plan.Tier;
-        user.RemainingCredits += plan.IncludedCredits;
-        user.SubscriptionStatus = SubscriptionStatus.Active;
-        user.SubscriptionExpiresAtUtc = DateTime.UtcNow.AddDays(plan.DurationDays);
-        user.UpdatedAtUtc = DateTime.UtcNow;
-
-        _db.SubscriptionOrders.Add(new SubscriptionOrder
-        {
-            UserId = user.Id,
-            PlanId = plan.Id,
-            AmountToman = plan.PriceToman,
-            CreditsGranted = plan.IncludedCredits,
-            Status = "Paid",
-            GatewayRefId = req.GatewayRefId
-        });
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        return Ok(new
-        {
-            message = "اشتراک با موفقیت فعال شد.",
-            tier = user.Tier.ToString(),
-            remainingCredits = user.RemainingCredits,
-            expiresAtUtc = user.SubscriptionExpiresAtUtc
-        });
+        return StatusCode(503, new { error = "Payment verification is not configured. Direct subscription activation is disabled." });
     }
 
     private static string Clamp(string? v, int max, string fallback)

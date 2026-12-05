@@ -196,7 +196,7 @@ export const AILegalToolsPanel: React.FC<AILegalToolsPanelProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/review-contract'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({ contractText, contractType, partyRole }),
       });
       const data = await res.json();
@@ -234,7 +234,7 @@ export const AILegalToolsPanel: React.FC<AILegalToolsPanelProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/analyze-verdict'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({ verdictText, caseType, clientPosition }),
       });
       const data = await res.json();
@@ -272,7 +272,7 @@ export const AILegalToolsPanel: React.FC<AILegalToolsPanelProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/translate'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({ text: sourceText, direction, documentStyle: docStyle }),
       });
       const data = await res.json();
@@ -311,7 +311,7 @@ export const AILegalToolsPanel: React.FC<AILegalToolsPanelProps> = ({
     try {
       const res = await fetch(apiUrl('/api/ai/scenario'), {
         method: 'POST',
-        headers: buildApiHeaders(),
+        headers: buildApiHeaders({}, await user?.getIdToken()),
         body: JSON.stringify({ scenarioText: target }),
       });
       const data = await res.json();

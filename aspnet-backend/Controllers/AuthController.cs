@@ -6,6 +6,7 @@ using LegalTerminology.Api.Data;
 using LegalTerminology.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -32,6 +33,7 @@ public class AuthController : ControllerBase
     public record UpdatePreferencesRequest(string? FullName, string? PreferredBranch);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
+    [EnableRateLimiting("AuthPerIp")]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest req, CancellationToken ct)
     {
@@ -51,7 +53,6 @@ public class AuthController : ControllerBase
         if (await _db.Users.AnyAsync(u => u.Email == email, ct))
             return Conflict(new { error = "این ایمیل قبلاً ثبت شده است. لطفاً وارد شوید." });
 
-        var isBootstrapAdmin = IsBootstrapAdminEmail(email);
         var userId = Guid.NewGuid();
         var referralCode = await GenerateUniqueReferralCodeAsync(userId, ct);
 
@@ -63,7 +64,7 @@ public class AuthController : ControllerBase
             PasswordHash = HashPassword(password),
             PreferredBranch = "all",
             ReferralCode = referralCode,
-            Role = isBootstrapAdmin ? UserRole.Admin : UserRole.User,
+            Role = UserRole.User,
             Tier = AccountTier.Free,
             RemainingCredits = 10,
             UsedCredits = 0,
@@ -103,6 +104,7 @@ public class AuthController : ControllerBase
         });
     }
 
+    [EnableRateLimiting("AuthPerIp")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest req, CancellationToken ct)
     {
@@ -179,14 +181,6 @@ public class AuthController : ControllerBase
         return Ok(new { ok = true, message = "رمز عبور با موفقیت تغییر یافت." });
     }
 
-    private bool IsBootstrapAdminEmail(string email)
-    {
-        var single = (_config["Admin:BootstrapEmail"] ?? string.Empty).Trim().ToLowerInvariant();
-        if (!string.IsNullOrEmpty(single) && email == single) return true;
-
-        var list = _config.GetSection("Admin:BootstrapEmails").Get<string[]>() ?? [];
-        return list.Any(a => string.Equals(a?.Trim(), email, StringComparison.OrdinalIgnoreCase));
-    }
 
     private async Task<string> GenerateUniqueReferralCodeAsync(Guid userId, CancellationToken ct)
     {

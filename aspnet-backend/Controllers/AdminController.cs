@@ -157,7 +157,7 @@ public class AdminController : ControllerBase
         if (decision is not ("approved" or "rejected"))
             return BadRequest(new { error = "وضعیت تصمیم باید approved یا rejected باشد." });
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
 
         var subReq = await _db.SubscriptionRequests.FirstOrDefaultAsync(r => r.Id == requestId, ct);
         if (subReq is null) return NotFound(new { error = "سفارش مورد نظر یافت نشد." });
@@ -166,17 +166,24 @@ public class AdminController : ControllerBase
 
         if (decision == "approved")
         {
+            var plan = await _db.SubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Code == subReq.PackageCode && p.IsActive && p.PriceToman > 0, ct);
+            if (plan is null || subReq.AmountToman != plan.PriceToman || subReq.CreditsRequested != plan.IncludedCredits || string.IsNullOrWhiteSpace(subReq.PaymentRef))
+                return BadRequest(new { error = "اطلاعات سفارش یا مرجع پرداخت معتبر نیست." });
+            if (await _db.SubscriptionRequests.AnyAsync(r => r.Id != subReq.Id && r.Status == "approved" && r.PaymentRef == subReq.PaymentRef, ct))
+                return Conflict(new { error = "این مرجع پرداخت قبلاً تایید شده است." });
+
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == subReq.UserId, ct);
-            if (user is not null)
+            if (user is null) return NotFound(new { error = "کاربر یافت نشد." });
+            if (plan.Tier == AccountTier.Pro)
             {
-                if (subReq.TargetPlan is "pro" or "team")
-                {
-                    user.Tier = AccountTier.Pro;
-                }
-                user.RemainingCredits = Math.Min(100000, user.RemainingCredits + subReq.CreditsRequested);
-                user.SubscriptionStatus = SubscriptionStatus.Active;
-                user.UpdatedAtUtc = DateTime.UtcNow;
+                user.Tier = AccountTier.Pro;
+                var now = DateTime.UtcNow;
+                var expiry = user.SubscriptionExpiresAtUtc;
+                user.SubscriptionExpiresAtUtc = (expiry.HasValue && expiry.Value > now ? expiry.Value : now).AddDays(plan.DurationDays);
             }
+            user.RemainingCredits = Math.Min(100000, user.RemainingCredits + plan.IncludedCredits);
+            user.SubscriptionStatus = SubscriptionStatus.Active;
+            user.UpdatedAtUtc = DateTime.UtcNow;
         }
 
         subReq.Status = decision;

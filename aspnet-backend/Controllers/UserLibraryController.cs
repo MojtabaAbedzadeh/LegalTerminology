@@ -27,54 +27,11 @@ public class UserLibraryController : ControllerBase
     [HttpPost("consume-credit")]
     public async Task<IActionResult> ConsumeCredit([FromBody] ConsumeCreditRequest req, CancellationToken ct)
     {
+        // Compatibility endpoint: the AI controller now charges the authoritative cost.
         var uid = GetUserId();
-        var cost = req.Cost == 2 ? 2 : 1;
-
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == uid, ct);
-        if (user is null) return Unauthorized(new { ok = false, error = "کاربر یافت نشد." });
-
-        if (user.SubscriptionStatus != SubscriptionStatus.Active || user.RemainingCredits < cost)
-        {
-            return StatusCode(StatusCodes.Status402PaymentRequired, new
-            {
-                ok = false,
-                error = cost == 2 && user.RemainingCredits == 1
-                    ? "برای تنظیم دادخواست کامل حداقل ۲ اعتبار نیاز است (اعتبار شما: ۱). لطفاً اشتراک یا بسته اعتباری تهیه کنید."
-                    : "اعتبار هوش مصنوعی شما به پایان رسیده است. از بخش حساب کاربری بسته اعتباری یا اشتراک پرو تهیه کنید.",
-                creditsRemaining = user.RemainingCredits
-            });
-        }
-
-        user.RemainingCredits -= cost;
-        user.UsedCredits += cost;
-        user.UpdatedAtUtc = DateTime.UtcNow;
-
-        var cleanFeature = string.IsNullOrWhiteSpace(req.Feature) ? "analyze" : req.Feature.Trim();
-        if (cleanFeature.Length > 40) cleanFeature = cleanFeature[..40];
-
-        var cleanSummary = string.IsNullOrWhiteSpace(req.QuerySummary) ? "درخواست هوشمند" : req.QuerySummary.Trim();
-        if (cleanSummary.Length > 250) cleanSummary = cleanSummary[..250];
-
-        _db.AiUsageLogs.Add(new AiUsageLog
-        {
-            UserId = user.Id,
-            UserDisplayName = user.FullName,
-            Mode = cleanFeature,
-            Query = cleanSummary,
-            CreditsDeducted = cost,
-            CreatedAtUtc = DateTime.UtcNow
-        });
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        return Ok(new
-        {
-            ok = true,
-            creditsRemaining = user.RemainingCredits,
-            creditsUsed = user.UsedCredits
-        });
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct);
+        if (user is null) return Unauthorized();
+        return Ok(new { ok = true, creditsRemaining = user.RemainingCredits, creditsUsed = user.UsedCredits });
     }
 
     [HttpGet("library")]

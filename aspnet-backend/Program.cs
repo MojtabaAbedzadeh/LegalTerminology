@@ -1,4 +1,6 @@
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json;
 using LegalTerminology.Api.Data;
 using LegalTerminology.Api.Services;
@@ -24,8 +26,20 @@ builder.Services.AddHttpClient<AiProviderEngine>(client =>
 builder.Services.AddHttpClient<GeminiLegalService>();
 
 // 3. JWT Bearer Authentication
-var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
-    ?? throw new InvalidOperationException("Jwt:SigningKey is missing from configuration.");
+var jwtSigningKey = RequireSecret(builder.Configuration, "Jwt:SigningKey");
+var vaultKey = RequireSecret(builder.Configuration, "AiSecurity:EncryptionKey");
+if (string.Equals(jwtSigningKey, vaultKey, StringComparison.Ordinal))
+    throw new InvalidOperationException("JWT and vault secrets must be independent.");
+
+static string RequireSecret(IConfiguration configuration, string name)
+{
+    var value = configuration[name];
+    if (string.IsNullOrWhiteSpace(value) || Encoding.UTF8.GetByteCount(value) < 32 ||
+        value.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase) ||
+        value.Contains("change-in-prod", StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException($"Configure a strong random secret for {name}.");
+    return value;
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -43,6 +57,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("AuthPerIp", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -65,12 +93,7 @@ builder.Services.AddCors(options =>
                 .AllowAnyHeader()
                 .AllowAnyMethod();
         }
-        else
-        {
-            policy.AllowAnyOrigin()
-                .AllowAnyHeader()
-                .AllowAnyMethod();
-        }
+
     });
 });
 
@@ -129,6 +152,7 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseRouting();
 app.UseCors("FrontendPolicy");
 
 // 5. Serve React + Vite PWA Static Assets from wwwroot/ (Single-Site IIS Deployment)
@@ -142,6 +166,7 @@ app.UseStaticFiles(new StaticFileOptions
     ContentTypeProvider = contentTypeProvider
 });
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -155,7 +180,7 @@ app.MapGet("/api/health", async (AppDbContext db, IWebHostEnvironment env) =>
     try
     {
         dbConnected = await db.Database.CanConnectAsync();
-        if (dbConnected)
+        if (dbConnected && env.IsDevelopment())
         {
             usersCount = await db.Users.CountAsync();
             termsCount = await db.LegalTerms.CountAsync();
