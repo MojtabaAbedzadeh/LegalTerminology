@@ -6,6 +6,7 @@ using LegalTerminology.Api.Data;
 using LegalTerminology.Api.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -32,6 +33,7 @@ public class AuthController : ControllerBase
     public record UpdatePreferencesRequest(string? FullName, string? PreferredBranch);
     public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
+    [EnableRateLimiting("AuthPerIp")]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterRequest req, CancellationToken ct)
     {
@@ -102,6 +104,7 @@ public class AuthController : ControllerBase
         });
     }
 
+    [EnableRateLimiting("AuthPerIp")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest req, CancellationToken ct)
     {
